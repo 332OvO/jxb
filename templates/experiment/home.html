@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+
+{% block title %}主页 - 机械臂实验系统{% endblock %}
+
+{% block extra_css %}
+<style>
+    .jumbotron {
+        background-color: #f8f9fa;
+        padding: 3rem 2rem;
+        margin-bottom: 2rem;
+        border-radius: 10px;
+    }
+    
+    .feature-card {
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        height: 100%;
+    }
+    
+    .feature-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    }
+    
+    .feature-card .card-img-top {
+        height: 200px;
+        object-fit: cover;
+    }
+    
+    .feature-card .card-body {
+        padding: 1.5rem;
+    }
+    
+    .feature-icon {
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+        color: #007bff;
+    }
+    
+    .section-title {
+        margin-bottom: 2rem;
+        position: relative;
+        padding-bottom: 0.5rem;
+    }
+    
+    .section-title:after {
+        content: '';
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: 50px;
+        height: 3px;
+        background-color: #007bff;
+    }
+    
+    .robot-banner {
+        width: 100%;
+        max-height: 400px;
+        object-fit: cover;
+        border-radius: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="jumbotron">
+    <div class="row align-items-center">
+        <div class="col-lg-6">
+            <h1 class="display-4 mb-4">欢迎使用机械臂实验系统</h1>
+            <p class="lead">
+                本系统提供交互式的机械臂操作实验平台，帮助您学习和掌握工业机械臂的基本操作与拧螺丝工艺参数分析。
+            </p>
+            <hr class="my-4">
+            <p>通过本系统，您将体验机械臂精确定位、扣住螺丝、自动拧出和放置等完整操作流程！</p>
+            <a class="btn btn-primary btn-lg" href="{% url 'experiment_platform' %}" role="button">
+                <i class="bi bi-robot"></i> 进入实验平台
+            </a>
+        </div>
+        <div class="col-lg-6">
+            <img src="https://img.freepik.com/free-photo/robot-machine-arm-working_23-2149044123.jpg" 
+                 alt="机械臂图片" class="robot-banner">
+        </div>
+    </div>
+</div>
+
+<h2 class="section-title">关于机械臂</h2>
+<div class="row mb-5">
+    <div class="col-lg-8">
+        <p>
+            机械臂是一种能够模仿人类手臂功能，完成各种复杂操作任务的自动化装置。在现代工业中，机械臂广泛应用于制造、装配、检测等多个领域。
+        </p>
+        <p>
+            我们的实验系统模拟了六轴机械臂操作环境，您可以通过鼠标控制机械臂完成精细的拧螺丝操作。第三步提供了自动拧螺丝模式，可以选择不同规格的螺栓（M4/M6/M8）和不同的电机转速（100/150/200 r/min），并通过实时力数据可视化观察拧螺丝过程中的力变化情况。
+        </p>
+        <div class="d-flex mt-4">
+            <div class="me-4">
+                <h5><i class="bi bi-check-circle-fill text-success"></i> 精确操作</h5>
+                <p class="text-muted">直观的鼠标控制方式</p>
+            </div>
+            <div class="me-4">
+                <h5><i class="bi bi-check-circle-fill text-success"></i> 参数化设置</h5>
+                <p class="text-muted">灵活选择螺栓规格和电机转速</p>
+            </div>
+            <div>
+                <h5><i class="bi bi-check-circle-fill text-success"></i> 数据可视化</h5>
+                <p class="text-muted">实时力数据分析展示</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card feature-card h-100">
+            <div class="card-body text-center">
+                <div class="feature-icon">
+                    <i class="bi bi-gear-wide-connected"></i>
+                </div>
+                <h4 class="card-title">实验参数</h4>
+                <ul class="list-unstyled text-start">
+                    <li><i class="bi bi-dot"></i> 螺栓规格: M4/M6/M8</li>
+                    <li><i class="bi bi-dot"></i> 电机转速: 100/150/200 r/min</li>
+                    <li><i class="bi bi-dot"></i> 螺纹线数: 1/2</li>
+                    <li><i class="bi bi-dot"></i> 实验步骤: 4步完整流程</li>
+                    <li><i class="bi bi-dot"></i> 拧螺丝方式: 手动/自动</li>
+                    <li><i class="bi bi-dot"></i> 数据展示: 实时力数据可视化</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="section-title">功能区</h2>
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card feature-card">
+            <img src="https://img.freepik.com/free-photo/automation-industry-machine-concept_23-2149595830.jpg" 
+                 class="card-img-top" alt="实验平台">
+            <div class="card-body">
+                <h4 class="card-title">实验平台</h4>
+                <p class="card-text">
+                    通过交互式3D实验平台，您可以控制机械臂完成拧螺丝的全过程，体验从定位到放置的完整操作流程。
+                </p>
+                <a href="{% url 'experiment_platform' %}" class="btn btn-outline-primary">进入平台</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card feature-card">
+            <img src="https://img.freepik.com/free-photo/open-laptop-desk-indoors_23-2148896221.jpg" 
+                 class="card-img-top" alt="实验指南">
+            <div class="card-body">
+                <h4 class="card-title">实验指南</h4>
+                <p class="card-text">
+                    提供详细的步骤说明和操作方法，包括定位、扣住、拧下和放置螺丝的完整指导，帮助您顺利完成实验。
+                </p>
+                <a href="{% url 'experiment_guide' %}" class="btn btn-outline-primary">查看指南</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card feature-card">
+            <img src="https://img.freepik.com/free-photo/data-spreadsheet-finance-document-concept_53876-133760.jpg" 
+                 class="card-img-top" alt="实验记录">
+            <div class="card-body">
+                <h4 class="card-title">实验记录</h4>
+                <p class="card-text">
+                    查看您的历史实验数据，包括不同参数设置下的操作记录，帮助您分析不同工艺参数对拧螺丝过程的影响。
+                </p>
+                <a href="{% url 'experiment_history' %}" class="btn btn-outline-primary">查看记录</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
