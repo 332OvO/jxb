@@ -3442,11 +3442,15 @@
                 if (!isNaN(userSpeed) && userSpeed > 0) {
                     const speedDifference = Math.abs(userSpeed - extractionSpeed) / extractionSpeed;
                     
-                    if (speedDifference <= EXTRACTION_SPEED_THRESHOLD) {
+                    if (speedDifference == EXTRACTION_SPEED_THRESHOLD) {
                         // 差异在可接受范围内
                         speedFeedback.className = 'text-success small';
                         speedFeedback.textContent = '预估速度合理';
-                    } else if (userSpeed > extractionSpeed) {
+                    } else if (speedDifference < EXTRACTION_SPEED_THRESHOLD) {
+                        // 差异在可接受范围内
+                        speedFeedback.className = 'text-success small';
+                        speedFeedback.textContent = '预估速度可能不合理，如果机械臂仍以此速度提取待拆卸的螺丝，可能会产生碰撞磨损或有碎屑掉落';
+                    }else if (userSpeed > extractionSpeed) {
                         // 用户输入速度过高
                         speedFeedback.className = 'text-danger small';
                         speedFeedback.textContent = '预估速度可能过高';
