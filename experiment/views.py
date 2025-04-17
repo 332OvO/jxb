@@ -13,6 +13,12 @@ def home_view(request):
 
 
 @login_required
+def structure_view(request):
+    """机械臂内部构造视图，显示机械臂内部构造详情"""
+    return render(request, 'experiment/structure.html')
+
+
+@login_required
 def experiment_guide_view(request):
     """实验指南视图，显示机械臂实验须知"""
     return render(request, 'experiment/guide.html')

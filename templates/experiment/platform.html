@@ -373,9 +373,14 @@
                                         <div class="col-md-4">
                                             <label class="form-label">螺栓规格</label>
                                             <select id="screw-size" class="form-select">
+                                                <option value="M3">M3 (螺距: 0.5mm)</option>
                                                 <option value="M4">M4 (螺距: 0.7mm)</option>
+                                                <option value="M5">M5 (螺距: 0.8mm)</option>
                                                 <option value="M6">M6 (螺距: 1mm)</option>
                                                 <option value="M8">M8 (螺距: 1.25mm)</option>
+                                                <option value="M10">M10 (螺距: 1.5mm)</option>
+                                                <option value="M12">M12 (螺距: 1.75mm)</option>
+                                                <option value="M14">M14 (螺距: 2mm)</option>
                                             </select>
                                         </div>
                                         <div class="col-md-4">
@@ -392,6 +397,15 @@
                                                 <option value="1">1</option>
                                                 <option value="2">2</option>
                                             </select>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">提取速度 (mm/min)</label>
+                                            <input type="number" id="user-extraction-speed" class="form-control" placeholder="输入您估计的提取速度" min="0" step="1">
+                                        </div>
+                                        <div class="col-md-6 d-flex align-items-end">
+                                            <div id="extraction-speed-feedback" class="text-muted small"></div>
                                         </div>
                                     </div>
                                     <!-- 保留隐藏的span用于后台计算 -->
@@ -461,7 +475,7 @@
     let previousMousePosition = new THREE.Vector2();
     let socketTipInitialY = 0; // 添加套筒初始Y坐标变量
     
-    // 添加力数据可视化变量
+    // 添加力数据可视化变量 - 现在只显示静态图片
     let forceVisualizationInterval = null;
     let currentImageIndex = 1;
     let totalImages = 100;
@@ -488,6 +502,11 @@
     const GRIPPING_THRESHOLD = 5; // 第二步抓取时，手部与螺丝的距离阈值（增大了阈值）
     const ROTATION_THRESHOLD = 7; // 第三步旋转量阈值 - 增大旋转量阈值
     const BOX_THRESHOLD = 5; // 第四步放入盒子的距离阈值
+    const EXTRACTION_SPEED_THRESHOLD = 0.25; // 提取速度差异阈值（25%）
+    
+    // 碎屑粒子系统
+    let debrisParticles = null;
+    let debrisSystem = null;
     
     // 初始化3D场景
     function init() {
@@ -3088,12 +3107,39 @@
         const motorSpeed = parseInt(document.getElementById('motor-speed').value);
         const threadCount = parseInt(document.getElementById('thread-count').value);
         
+        // 获取用户输入的提取速度
+        const userExtractionSpeedInput = document.getElementById('user-extraction-speed');
+        const userExtractionSpeed = parseFloat(userExtractionSpeedInput.value);
+        
+        if (isNaN(userExtractionSpeed) || userExtractionSpeed <= 0) {
+            // 提示用户需要输入有效的提取速度
+            const feedbackMsgs = document.querySelectorAll('.feedback-message');
+            feedbackMsgs.forEach(msg => {
+                msg.className = 'feedback-message feedback-warning';
+                msg.textContent = '请输入您估计的提取速度值';
+                msg.style.display = 'block';
+            });
+            return;
+        }
+        
         // 根据螺栓规格确定螺距
         let threadPitch = 0.7; // 默认值：M4的螺距
-        if (screwSize === 'M6') {
+        if (screwSize === 'M3') {
+            threadPitch = 0.5;
+        } else if (screwSize === 'M4') {
+            threadPitch = 0.7;
+        } else if (screwSize === 'M5') {
+            threadPitch = 0.8;
+        } else if (screwSize === 'M6') {
             threadPitch = 1.0;
         } else if (screwSize === 'M8') {
             threadPitch = 1.25;
+        } else if (screwSize === 'M10') {
+            threadPitch = 1.5;
+        } else if (screwSize === 'M12') {
+            threadPitch = 1.75;
+        } else if (screwSize === 'M14') {
+            threadPitch = 2.0;
         }
         
         // 计算紧固件沿轴向的提取速度 (mm/min)
@@ -3101,6 +3147,14 @@
         
         // 更新提取速度（仅在后台存储，不显示）
         document.getElementById('extraction-speed').textContent = extractionSpeed.toFixed(2) + " mm/min";
+        
+        // 计算用户输入速度与实际速度的差异比例
+        const speedDifference = Math.abs(userExtractionSpeed - extractionSpeed) / extractionSpeed;
+        
+        // 保存速度差异信息用于结束时判断
+        const speedTooFast = userExtractionSpeed > extractionSpeed && speedDifference > EXTRACTION_SPEED_THRESHOLD;
+        const speedTooSlow = userExtractionSpeed < extractionSpeed && speedDifference > EXTRACTION_SPEED_THRESHOLD;
+        const speedInRange = speedDifference <= EXTRACTION_SPEED_THRESHOLD;
         
         // 显示操作反馈
         const feedbackMsgs = document.querySelectorAll('.feedback-message');
@@ -3136,15 +3190,16 @@
         // 根据提取速度调整旋转速度
         // 将mm/min转换为每帧的旋转量
         // 假设60fps，将分钟转换为每帧的毫米移动
-        const mmPerFrame = extractionSpeed / (60 * 60); // 每分钟 -> 每帧
+        // 使用用户输入的速度值代替计算值
+        const mmPerFrame = userExtractionSpeed / (60 * 60); // 每分钟 -> 每帧
         
         // 旋转量与上升高度关系：liftAmount = rotationAmount * 0.5
         // 因此旋转量 = 上升高度 / 0.5 = 上升高度 * 2
-        // 添加速度减缓系数0.5，使旋转速度放缓
+        // 添加速度减缓系数0.3，使旋转速度放缓
         const speedReductionFactor = 0.3; // 速度减缓系数，小于1表示减慢速度
         const rotateSpeed = mmPerFrame * 2 * speedReductionFactor;
         
-        console.log("计算的旋转速度:", rotateSpeed);
+        console.log("用户输入的提取速度:", userExtractionSpeed, "计算的旋转速度:", rotateSpeed);
         
         const totalRotationNeeded = ROTATION_THRESHOLD + 0.5; // 确保超过阈值
         
@@ -3169,12 +3224,8 @@
                     clearInterval(forceVisualizationInterval);
                     forceVisualizationInterval = null;
                     
-                    // 确保显示最后一张图片
-                    const imageElement = document.getElementById('force-visualization-image');
-                    if (imageElement) {
-                        const finalImagePath = `/static/img/unscrew/${screwSize}x16_${motorSpeed}/chart/${screwSize}x16_${motorSpeed}-${totalImages}.png`;
-                        imageElement.src = finalImagePath;
-                    }
+                    // 确保显示当前规格和转速的图片
+                    updateForceVisualizationImage();
                 }
                 
                 // 再次确保螺丝保持正确方向
@@ -3190,27 +3241,80 @@
                     initialPosition.z
                 );
                 
-                // 更新反馈
-                feedbackMsgs.forEach(msg => {
-                    msg.className = 'feedback-message feedback-success';
-                    msg.textContent = '很好！您已成功拧下螺丝。';
-                });
-                
-                // 设置步骤完成标记
-                stepCompleted = true;
-                screw.userData.step3Saved = true;
-                screw.userData.rotationAmount = totalRotationNeeded;
-                screw.userData.finalLiftAmount = finalLiftAmount;
-                
-                // 保存状态前确保螺丝方向和位置正确
-                const step3State = saveArmState();
-                localStorage.setItem('step3ArmState', JSON.stringify(step3State));
-                sessionStorage.setItem('step3ArmState_backup', JSON.stringify(step3State));
-                
-                // 显示提交按钮
-                document.querySelectorAll('.submit-step-btn').forEach(btn => {
-                    btn.style.display = 'block';
-                });
+                if (speedInRange) {
+                    // 速度在合理范围内，正常完成
+                    feedbackMsgs.forEach(msg => {
+                        msg.className = 'feedback-message feedback-success';
+                        msg.textContent = '很好！您已成功拧下螺丝。';
+                    });
+                    
+                    // 设置步骤完成标记
+                    stepCompleted = true;
+                    screw.userData.step3Saved = true;
+                    screw.userData.rotationAmount = totalRotationNeeded;
+                    screw.userData.finalLiftAmount = finalLiftAmount;
+                    
+                    // 保存状态前确保螺丝方向和位置正确
+                    const step3State = saveArmState();
+                    localStorage.setItem('step3ArmState', JSON.stringify(step3State));
+                    sessionStorage.setItem('step3ArmState_backup', JSON.stringify(step3State));
+                    
+                    // 显示提交按钮
+                    document.querySelectorAll('.submit-step-btn').forEach(btn => {
+                        btn.style.display = 'block';
+                    });
+                } else {
+                    // 速度不在合理范围内，显示碎屑效果
+                    if (speedTooFast) {
+                        // 如果速度过快，显示黑色碎屑并给出提示
+                        console.log("显示速度过快碎屑效果");
+                        createDebrisParticles(screw.position, 0x000000, 'fast');
+                        
+                        feedbackMsgs.forEach(msg => {
+                            msg.className = 'feedback-message feedback-error';
+                            msg.textContent = '速度过快！拧出力度过大导致螺丝损坏。';
+                        });
+                    } else {
+                        // 如果速度过慢，显示黑色碎屑并给出提示
+                        console.log("显示速度过慢碎屑效果");
+                        createDebrisParticles(screw.position, 0x000000, 'slow');
+                        
+                        feedbackMsgs.forEach(msg => {
+                            msg.className = 'feedback-message feedback-warning';
+                            msg.textContent = '速度过慢！拧出力度不足导致螺丝滑丝。';
+                        });
+                    }
+                    
+                    // 创建重新开始按钮
+                    const resetButtons = document.querySelectorAll('.reset-step-btn');
+                    if (resetButtons.length === 0) {
+                        // 如果按钮不存在，创建按钮
+                        const resetButton = document.createElement('button');
+                        resetButton.className = 'reset-step-btn btn btn-danger w-100 mt-2';
+                        resetButton.textContent = '重新开始';
+                        resetButton.addEventListener('click', function() {
+                            console.log("点击重新开始按钮，刷新页面");
+                            window.location.reload();
+                        });
+                        
+                        // 添加到每个控制面板
+                        document.querySelectorAll('.control-panel').forEach(panel => {
+                            const buttonContainer = document.createElement('div');
+                            buttonContainer.className = 'd-grid gap-2 mt-3';
+                            const clonedButton = resetButton.cloneNode(true);
+                            // 确保克隆的按钮也有事件监听器
+                            clonedButton.addEventListener('click', function() {
+                                console.log("点击重新开始按钮，刷新页面");
+                                window.location.reload();
+                            });
+                            buttonContainer.appendChild(clonedButton);
+                            panel.appendChild(buttonContainer);
+                        });
+                    }
+                    
+                    // 不设置步骤完成标记
+                    stepCompleted = false;
+                }
                 
                 // 重新启用所有自动拧出按钮
                 document.querySelectorAll('[id^="auto-unscrew-btn"]').forEach(btn => {
@@ -3269,6 +3373,8 @@
             const screwSizeSelect = document.getElementById('screw-size');
             const motorSpeedInput = document.getElementById('motor-speed');
             const threadCountSelect = document.getElementById('thread-count');
+            const userSpeedInput = document.getElementById('user-extraction-speed');
+            const speedFeedback = document.getElementById('extraction-speed-feedback');
             
             // 添加自动拧出螺丝按钮的点击事件监听器
             document.querySelectorAll('[id^="auto-unscrew-btn"]').forEach(btn => {
@@ -3290,10 +3396,22 @@
                 
                 // 根据螺栓规格确定螺距
                 let threadPitch = 0.7; // 默认值：M4的螺距
-                if (screwSize === 'M6') {
+                if (screwSize === 'M3') {
+                    threadPitch = 0.5;
+                } else if (screwSize === 'M4') {
+                    threadPitch = 0.7;
+                } else if (screwSize === 'M5') {
+                    threadPitch = 0.8;
+                } else if (screwSize === 'M6') {
                     threadPitch = 1.0;
                 } else if (screwSize === 'M8') {
                     threadPitch = 1.25;
+                } else if (screwSize === 'M10') {
+                    threadPitch = 1.5;
+                } else if (screwSize === 'M12') {
+                    threadPitch = 1.75;
+                } else if (screwSize === 'M14') {
+                    threadPitch = 2.0;
                 }
                 
                 // 计算紧固件沿轴向的提取速度 (mm/min)
@@ -3313,6 +3431,36 @@
             screwSizeSelect.addEventListener('change', updateExtractionSpeed);
             motorSpeedInput.addEventListener('input', updateExtractionSpeed);
             threadCountSelect.addEventListener('change', updateExtractionSpeed);
+            userSpeedInput.addEventListener('input', function() {
+                // 获取当前的提取速度计算值
+                const extractionSpeedText = document.getElementById('extraction-speed').textContent;
+                const extractionSpeed = parseFloat(extractionSpeedText);
+                
+                // 检查用户输入与计算值的差异
+                const userSpeed = parseFloat(userSpeedInput.value);
+                
+                if (!isNaN(userSpeed) && userSpeed > 0) {
+                    const speedDifference = Math.abs(userSpeed - extractionSpeed) / extractionSpeed;
+                    
+                    if (speedDifference <= EXTRACTION_SPEED_THRESHOLD) {
+                        // 差异在可接受范围内
+                        speedFeedback.className = 'text-success small';
+                        speedFeedback.textContent = '预估速度合理';
+                    } else if (userSpeed > extractionSpeed) {
+                        // 用户输入速度过高
+                        speedFeedback.className = 'text-danger small';
+                        speedFeedback.textContent = '预估速度可能过高';
+                    } else {
+                        // 用户输入速度过低
+                        speedFeedback.className = 'text-warning small';
+                        speedFeedback.textContent = '预估速度可能过低';
+                    }
+                } else {
+                    // 用户尚未输入有效值
+                    speedFeedback.className = 'text-muted small';
+                    speedFeedback.textContent = '请输入您估计的提取速度值';
+                }
+            });
         }
     });
     
@@ -3323,51 +3471,154 @@
         const screwSize = document.getElementById('screw-size').value;
         const motorSpeed = parseInt(document.getElementById('motor-speed').value);
         
-        // 构建图片路径（更改为png格式）
-        const imageFolderPath = `/static/img/unscrew/${screwSize}x16_${motorSpeed}/chart`;
-        const imagePath = `${imageFolderPath}/${screwSize}x16_${motorSpeed}-1.png`;
+        // 使用新的图片路径格式
+        const imagePath = `/static/img/unscrew/${screwSize}_${motorSpeed}.png`;
         
         // 更新图片
         const imageElement = document.getElementById('force-visualization-image');
         if (imageElement) {
             imageElement.src = imagePath;
-            currentImageIndex = 1;
             console.log("更新力数据可视化图片:", imagePath);
         }
     }
     
-    // 开始力数据可视化图片轮播
+    // 开始力数据可视化图片轮播 - 现在只显示一张静态图片，不再轮播
     function startForceVisualizationSlideshow(duration) {
-        // 清除可能存在的旧定时器
-        if (forceVisualizationInterval) {
-            clearInterval(forceVisualizationInterval);
+        // 不再需要轮播，直接更新图片即可
+        updateForceVisualizationImage();
+    }
+    
+    // 创建碎屑粒子系统
+    function createDebrisParticles(position, color, speedType) {
+        console.log("创建碎屑粒子系统", position, color, speedType);
+        
+        // 如果已存在粒子系统，先移除
+        if (debrisSystem) {
+            scene.remove(debrisSystem);
+            debrisSystem = null;
         }
         
-        const screwSize = document.getElementById('screw-size').value;
-        const motorSpeed = parseInt(document.getElementById('motor-speed').value);
-        const imageFolderPath = `/static/img/unscrew/${screwSize}x16_${motorSpeed}/chart`;
+        // 创建粒子几何体 - 增加粒子数量
+        const particlesCount = 100; // 原来是50，增加到100
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particlesCount * 3);
+        const colors = new Float32Array(particlesCount * 3);
+        const sizes = new Float32Array(particlesCount);
         
-        currentImageIndex = 1;
-        const imageElement = document.getElementById('force-visualization-image');
+        // 颜色基础值（根据速度快慢设置不同颜色）
+        let baseColor;
+        if (speedType === 'fast') {
+            baseColor = new THREE.Color(0x000000); // 橙红色表示速度过快
+        } else {
+            baseColor = new THREE.Color(0x000000); // 蓝色表示速度过慢
+        }
         
-        // 计算更新间隔（总时长除以图片数量）
-        const interval = duration / totalImages;
-        
-        // 设置定时器，定期更新图片
-        forceVisualizationInterval = setInterval(() => {
-            currentImageIndex++;
+        // 设置初始位置、颜色和大小
+        for (let i = 0; i < particlesCount; i++) {
+            // 坐标 - 以螺丝位置为中心，稍微散开更多
+            positions[i * 3] = position.x + (Math.random() - 0.5) * 1.5; // 增加散布范围
+            positions[i * 3 + 1] = position.y + Math.random() * 0.5; // 增加初始高度随机性
+            positions[i * 3 + 2] = position.z + (Math.random() - 0.5) * 1.5; // 增加散布范围
             
-            if (currentImageIndex > totalImages) {
-                // 播放完毕，停止轮播
-                clearInterval(forceVisualizationInterval);
-                forceVisualizationInterval = null;
-                return;
+            // 颜色 - 稍微随机化基础颜色
+            colors[i * 3] = baseColor.r * (0.8 + Math.random() * 0.4);
+            colors[i * 3 + 1] = baseColor.g * (0.8 + Math.random() * 0.4);
+            colors[i * 3 + 2] = baseColor.b * (0.8 + Math.random() * 0.4);
+            
+            // 大小 - 增加粒子大小
+            sizes[i] = Math.random() * 0.4 + 0.2; // 原来是0.2+0.1，增加到0.4+0.2
+        }
+        
+        // 设置属性
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+        
+        // 创建材质 - 增加基础大小
+        const material = new THREE.PointsMaterial({
+            size: 0.3, // 原来是0.1，增加到0.3
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.9, // 提高不透明度
+            sizeAttenuation: true
+        });
+        
+        // 创建粒子系统
+        debrisSystem = new THREE.Points(geometry, material);
+        scene.add(debrisSystem);
+        
+        // 保存粒子数据用于动画
+        debrisParticles = {
+            system: debrisSystem,
+            velocity: [],
+            gravity: 0.02,
+            timeToLive: 150, // 增加生命周期，原来是100
+            currentTime: 0
+        };
+        
+        // 为每个粒子设置随机初始速度 - 增加初始速度
+        for (let i = 0; i < particlesCount; i++) {
+            debrisParticles.velocity.push({
+                x: (Math.random() - 0.5) * 0.2, // 原来是0.1，增加到0.2
+                y: Math.random() * 0.2 + 0.1,   // 原来是0.1+0.05，增加到0.2+0.1
+                z: (Math.random() - 0.5) * 0.2  // 原来是0.1，增加到0.2
+            });
+        }
+        
+        // 开始动画
+        animateDebris();
+    }
+    
+    // 碎屑粒子动画
+    function animateDebris() {
+        if (!debrisParticles || debrisParticles.currentTime >= debrisParticles.timeToLive) {
+            // 动画结束，移除粒子系统
+            if (debrisSystem) {
+                scene.remove(debrisSystem);
+                debrisSystem = null;
             }
+            debrisParticles = null;
+            return;
+        }
+        
+        // 更新粒子位置
+        const positions = debrisParticles.system.geometry.attributes.position.array;
+        
+        for (let i = 0; i < positions.length / 3; i++) {
+            // 应用速度
+            positions[i * 3] += debrisParticles.velocity[i].x;
+            positions[i * 3 + 1] += debrisParticles.velocity[i].y;
+            positions[i * 3 + 2] += debrisParticles.velocity[i].z;
             
-            // 更新图片（更改为png格式）
-            const imagePath = `${imageFolderPath}/${screwSize}x16_${motorSpeed}-${currentImageIndex}.png`;
-            imageElement.src = imagePath;
-        }, interval);
+            // 应用重力（减小Y方向的速度）
+            debrisParticles.velocity[i].y -= debrisParticles.gravity;
+            
+            // 检查是否触地
+            if (positions[i * 3 + 1] < 0) {
+                positions[i * 3 + 1] = 0; // 设置为地面高度
+                debrisParticles.velocity[i].y = -debrisParticles.velocity[i].y * 0.3; // 反弹，但损失能量
+                
+                // 摩擦力减小水平速度
+                debrisParticles.velocity[i].x *= 0.9;
+                debrisParticles.velocity[i].z *= 0.9;
+            }
+        }
+        
+        // 标记位置需要更新
+        debrisParticles.system.geometry.attributes.position.needsUpdate = true;
+        
+        // 更新不透明度
+        const opacityFactor = 1 - (debrisParticles.currentTime / debrisParticles.timeToLive);
+        debrisParticles.system.material.opacity = opacityFactor * 0.8;
+        
+        // 增加当前时间
+        debrisParticles.currentTime++;
+        
+        // 渲染场景
+        render();
+        
+        // 继续下一帧
+        requestAnimationFrame(animateDebris);
     }
 </script>
 {% endblock %}
