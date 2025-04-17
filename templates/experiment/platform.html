@@ -3442,7 +3442,7 @@
                 if (!isNaN(userSpeed) && userSpeed > 0) {
                     const speedDifference = Math.abs(userSpeed - extractionSpeed) / extractionSpeed;
                     
-                    if (speedDifference == EXTRACTION_SPEED_THRESHOLD) {
+                    if (speedDifference === 0) {
                         // 差异在可接受范围内
                         speedFeedback.className = 'text-success small';
                         speedFeedback.textContent = '预估速度合理';
