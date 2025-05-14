@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}实验平台 - 机械臂实验系统{% endblock %}
 
@@ -455,10 +456,12 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three-csg-ts@3.1.13/lib/umd/three-csg.min.js"></script>
+<!-- 引入Three.js库 -->
+<script src="{% static 'js/vendor/three.min.js' %}"></script>
+<script src="{% static 'js/vendor/OrbitControls.js' %}"></script>
+<script src="{% static 'js/vendor/GLTFLoader.js' %}"></script>
+<!-- <script src="https://cdn.jsdelivr.net/npm/three-csg-ts@3.1.13/lib/umd/three-csg.min.js"></script> -->
+
 <script>
     // 全局变量
     let scene, camera, renderer, controls;

@@ -140,3 +140,9 @@ def experiment_delete_view(request, experiment_id):
     
     # 如果不是POST请求，重定向到历史记录页面
     return redirect('experiment_history')
+
+
+@login_required
+def knowledge_graph_view(request):
+    """知识图谱视图，展示多模态智能螺丝拆卸机器人系统的知识体系"""
+    return render(request, 'experiment/knowledge_graph.html')

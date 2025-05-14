@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}主页 - 机械臂实验系统{% endblock %}
 
@@ -79,7 +80,7 @@
             </a>
         </div>
         <div class="col-lg-6">
-            <img src="https://img.freepik.com/free-photo/robot-machine-arm-working_23-2149044123.jpg" 
+            <img src="{% static 'img/stock/robot-machine-arm-working.jpg' %}" 
                  alt="机械臂图片" class="robot-banner">
         </div>
     </div>
@@ -134,7 +135,7 @@
 <div class="row">
     <div class="col-md-4 mb-4">
         <div class="card feature-card">
-            <img src="https://img.freepik.com/free-photo/automation-industry-machine-concept_23-2149595830.jpg" 
+            <img src="{% static 'img/stock/automation-industry-machine.jpg' %}" 
                  class="card-img-top" alt="实验平台">
             <div class="card-body">
                 <h4 class="card-title">实验平台</h4>
@@ -148,7 +149,7 @@
     
     <div class="col-md-4 mb-4">
         <div class="card feature-card">
-            <img src="https://img.freepik.com/free-photo/open-laptop-desk-indoors_23-2148896221.jpg" 
+            <img src="{% static 'img/stock/open-laptop-desk.jpg' %}" 
                  class="card-img-top" alt="实验指南">
             <div class="card-body">
                 <h4 class="card-title">实验指南</h4>
@@ -162,7 +163,7 @@
     
     <div class="col-md-4 mb-4">
         <div class="card feature-card">
-            <img src="https://img.freepik.com/free-photo/data-spreadsheet-finance-document-concept_53876-133760.jpg" 
+            <img src="{% static 'img/stock/data-spreadsheet.jpg' %}" 
                  class="card-img-top" alt="实验记录">
             <div class="card-body">
                 <h4 class="card-title">实验记录</h4>
