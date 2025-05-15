@@ -11,4 +11,5 @@ urlpatterns = [
     path('experiment/<int:experiment_id>/', views.experiment_detail_view, name='experiment_detail'),
     path('experiment/<int:experiment_id>/delete/', views.experiment_delete_view, name='experiment_delete'),
     path('knowledge_graph/', views.knowledge_graph_view, name='knowledge_graph'),
+    path('deepseek_assistant/', views.deepseek_assistant_view, name='deepseek_assistant'),
 ] 

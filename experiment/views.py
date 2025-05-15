@@ -4,6 +4,9 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.utils import timezone
 from .models import Experiment, ExperimentStep
+import requests
+import json
+import os
 
 
 @login_required
@@ -146,3 +149,64 @@ def experiment_delete_view(request, experiment_id):
 def knowledge_graph_view(request):
     """知识图谱视图，展示多模态智能螺丝拆卸机器人系统的知识体系"""
     return render(request, 'experiment/knowledge_graph.html')
+
+
+@login_required
+def deepseek_assistant_view(request):
+    """处理DeepSeek智能助手的API请求"""
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+            user_message = data.get('message', '')
+            
+            # DeepSeek API配置
+            api_key = 'sk-d7f98fb5f40d4e669906aa439bfa1e74'
+            api_url = 'https://api.deepseek.com/v1/chat/completions'
+            model = 'deepseek-chat'
+            
+            # 读取项目内容以提供上下文
+            content_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'content.txt')
+            project_content = ""
+            if os.path.exists(content_path):
+                with open(content_path, 'r', encoding='utf-8') as f:
+                    project_content = f.read()
+            
+            # 构建请求体
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {api_key}'
+            }
+            
+            payload = {
+                'model': model,
+                'messages': [
+                    {
+                        'role': 'system',
+                        'content': f'你是一个智能助手，专门为多模态智能螺丝拆卸机器人系统项目提供支持。以下是项目的详细内容，请基于这些信息回答用户问题。\n\n{project_content}'
+                    },
+                    {
+                        'role': 'user',
+                        'content': user_message
+                    }
+                ],
+                'temperature': 0.7,
+                'max_tokens': 800
+            }
+            
+            # 发送请求到DeepSeek API
+            response = requests.post(api_url, headers=headers, json=payload)
+            response_data = response.json()
+            
+            # 提取助手回复
+            assistant_reply = response_data.get('choices', [{}])[0].get('message', {}).get('content', '')
+            
+            return JsonResponse({
+                'reply': assistant_reply
+            })
+        except Exception as e:
+            return JsonResponse({
+                'error': str(e)
+            }, status=500)
+    return JsonResponse({
+        'error': 'Only POST requests are allowed'
+    }, status=405)
